@@ -189,6 +189,78 @@
   }
   .instance-option:hover { background: var(--panel); }
   .instance-option.selected { background: var(--accent-dim); color: #fff; }
+  .instance-option.auto-option {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    gap: 9px;
+    padding: 8px 10px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .instance-option.auto-option:hover { background: var(--panel); }
+  .instance-option.auto-option.active { background: #2f2148; }
+  .auto-option svg { width: 14px; height: 14px; flex: none; }
+  .auto-option-text { display: flex; flex-direction: column; line-height: 1.25; }
+  .auto-option-title { font-size: 12.5px; font-weight: 600; color: #d4b5ff; }
+  .auto-option-sub { font-size: 10.5px; color: var(--muted); }
+  .auto-badge {
+    display: none;
+    flex: none;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #d4b5ff;
+    background: rgba(145, 70, 255, 0.2);
+    border: 1px solid rgba(145, 70, 255, 0.5);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  .auto-badge.visible { display: inline-block; }
+  #instanceBtnLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .input-wrap { position: relative; display: flex; }
+  .input-wrap input { padding-right: 30px; }
+  .clear-btn {
+    display: none;
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .clear-btn svg { width: 12px; height: 12px; display: block; }
+  .clear-btn:hover { color: var(--text); background: var(--panel); }
+  .clear-btn:focus-visible { outline: 1px solid var(--accent); }
+  .input-wrap input:not(:placeholder-shown):not(:disabled) ~ .clear-btn { display: flex; }
+
+  .select-wrap { position: relative; display: flex; }
+  .select-wrap select { appearance: none; -webkit-appearance: none; padding-right: 28px; }
+  .select-wrap select:not(:disabled) { cursor: pointer; }
+  .select-caret {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 14px;
+    pointer-events: none;
+    transition: transform 0.25s ease;
+  }
+  .select-wrap select:focus ~ .select-caret { transform: translateY(-50%) rotate(180deg); }
+  @supports selector(select:open) {
+    .select-wrap select:focus:not(:open) ~ .select-caret { transform: translateY(-50%); }
+  }
+  .select-wrap select:disabled ~ .select-caret { opacity: 0.55; }
 
   button.primary {
     background: var(--accent);
@@ -462,6 +534,15 @@
     align-items: center;
     gap: 4px;
   }
+  .footer-github {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+    opacity: 0.85;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .footer-github svg { width: 14px; height: 14px; display: block; }
+  .footer-github:hover, .footer-github:focus-visible { opacity: 1; color: var(--text); }
   .footer-disclaimer .dot {
     color: var(--accent);
     font-size: 12px;
@@ -568,6 +649,7 @@
         <button type="button" class="instance-picker-btn" id="instanceBtn">
           <span class="led" id="instanceBtnLed"></span>
           <span id="instanceBtnLabel"></span>
+          <span class="auto-badge" id="instanceAutoBadge" title="This instance is picked automatically">AUTO</span>
           <span class="caret">&#9662;</span>
         </button>
         <div class="instance-picker-menu" id="instanceMenu"></div>
@@ -576,13 +658,19 @@
 
     <div class="field">
       <label for="channel">Channel</label>
-      <input id="channel" type="text" placeholder="channel or id:123" spellcheck="false" autocomplete="off">
+      <div class="input-wrap">
+        <input id="channel" type="text" placeholder="channel or id:123" spellcheck="false" autocomplete="off">
+        <button type="button" class="clear-btn" title="Clear" aria-label="Clear channel" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
       <div class="channel-error" id="channelError"></div>
     </div>
 
     <div class="field">
       <label for="username">User (optional)</label>
-      <input id="username" type="text" placeholder="username or id:123" spellcheck="false" autocomplete="off">
+      <div class="input-wrap">
+        <input id="username" type="text" placeholder="username or id:123" spellcheck="false" autocomplete="off">
+        <button type="button" class="clear-btn" title="Clear" aria-label="Clear username" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
     </div>
 
     <div class="field">
@@ -601,7 +689,10 @@
 
     <div class="field" id="monthField">
       <label for="month">Month</label>
-      <select id="month"></select>
+      <div class="select-wrap">
+        <select id="month"></select>
+        <span class="select-caret" aria-hidden="true">&#9662;</span>
+      </div>
     </div>
 
     <div class="field" id="yearField">
@@ -625,7 +716,10 @@
 
     <div class="field">
       <label for="filter">Filter</label>
-      <input id="filter" type="text" placeholder="Filter logs..." spellcheck="false" autocomplete="off">
+      <div class="input-wrap">
+        <input id="filter" type="text" placeholder="Filter logs..." spellcheck="false" autocomplete="off">
+        <button type="button" class="clear-btn" title="Clear" aria-label="Clear filter" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
     </div>
   </header>
 
@@ -652,7 +746,8 @@
       <span id="summaryText">No logs loaded yet.</span>
     </span>
     <span class="footer-disclaimer">
-      Not affiliated with Twitch or its creators. <span class="dot">•</span> <span id="current-year">2026</span> OmniLogs
+      Not affiliated with Twitch or its creators. <span class="dot">•</span> <span id="current-year">2026</span> UmbraGG <span class="dot">•</span>
+      <a class="footer-github" href="https://github.com/omnilogs/omnilogs" target="_blank" rel="noopener noreferrer" title="Check it out on GitHub" aria-label="Check it out on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
     </span>
   </footer>
 </div>
@@ -691,6 +786,7 @@
   const instanceBtn = document.getElementById('instanceBtn');
   const instanceBtnLed = document.getElementById('instanceBtnLed');
   const instanceBtnLabel = document.getElementById('instanceBtnLabel');
+  const instanceAutoBadge = document.getElementById('instanceAutoBadge');
   const instanceMenu = document.getElementById('instanceMenu');
   const instancePicker = document.getElementById('instancePicker');
   const monthSelect = document.getElementById('month');
@@ -741,6 +837,7 @@
   });
 
   let instanceOptionEls = [];
+  let autoRowEl = null;
   let selectedInstanceIdx = 0;
   let instanceStatuses = [];
   let channelListCache = new Map();
@@ -958,6 +1055,12 @@
     resetInstanceState(instances);
     instanceMenu.innerHTML = '';
     instanceOptionEls = [];
+    autoRowEl = document.createElement('div');
+    autoRowEl.className = 'instance-option auto-option';
+    autoRowEl.title = 'Automatically pick the best instance for each search';
+    autoRowEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#b48cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="auto-option-text"><span class="auto-option-title">Automatic</span><span class="auto-option-sub">Best match for each search</span></span>';
+    autoRowEl.addEventListener('click', onAutoClicked);
+    instanceMenu.appendChild(autoRowEl);
     instances.forEach((p, i) => {
       const row = document.createElement('div');
       row.className = 'instance-option';
@@ -980,6 +1083,7 @@
       selectedInstanceIdx = 0;
       instanceBtnLabel.textContent = instanceListLoaded ? 'No instances available' : 'Loading instances...';
       instanceBtnLed.className = 'led';
+      updateAutoUi();
       return;
     }
     if (idx >= INSTANCES.length) idx = 0;
@@ -987,19 +1091,35 @@
     instanceBtnLabel.textContent = INSTANCES[idx].label;
     instanceBtnLed.className = instanceOptionEls[idx]?.ledEl.className || 'led';
     instanceOptionEls.forEach((o, i) => o.rowEl.classList.toggle('selected', i === idx));
+    updateAutoUi();
+  }
+
+  function isManualActive() {
+    return !!(manualPick && manualPick.channel === normalizedChannelInput() && manualPick.idx < INSTANCES.length);
+  }
+
+  function updateAutoUi() {
+    const auto = INSTANCES.length > 0 && !isManualActive();
+    instanceAutoBadge.classList.toggle('visible', auto);
+    if (autoRowEl) autoRowEl.classList.toggle('active', auto);
+  }
+
+  function bestAvailableIdx() {
+    const candidates = sortInstancesByRank(instanceStatuses
+      .map((state, idx) => (state === 'available' && !isPeriodMiss(idx) ? idx : -1))
+      .filter(idx => idx !== -1));
+    return candidates.length ? candidates[0] : -1;
   }
 
   function reselectBestIfNeeded() {
     if (manualPick || loading || (hasSearched && searchedChannel === normalizedChannelInput()) || channelInput.classList.contains('checking')) return;
-    const candidates = sortInstancesByRank(instanceStatuses
-      .map((state, idx) => (state === 'available' && !isPeriodMiss(idx) ? idx : -1))
-      .filter(idx => idx !== -1));
-    if (!candidates.length) return;
+    const best = bestAvailableIdx();
+    if (best === -1) return;
     const current = selectedInstanceIdx;
     const currentOk = instanceStatuses[current] === 'available' && !isPeriodMiss(current);
-    if (!currentOk || compareRank(instanceRank(candidates[0]), instanceRank(current)) < 0) {
-      selectInstance(candidates[0]);
-      autoSwitchNote.textContent = `Auto-selected ${INSTANCES[candidates[0]].label} as the best instance for this channel.`;
+    if (!currentOk || compareRank(instanceRank(best), instanceRank(current)) < 0) {
+      selectInstance(best);
+      autoSwitchNote.textContent = `Auto-selected ${INSTANCES[best].label} as the best instance for this channel.`;
       autoSwitchNote.style.display = 'block';
     }
   }
@@ -1011,7 +1131,34 @@
     selectInstance(i);
     autoSwitchNote.style.display = 'none';
     manualPick = { idx: i, channel: normalizedChannelInput() };
+    updateAutoUi();
     if (hasSearched && manualPick.channel) loadRange();
+  }
+
+  function onAutoClicked() {
+    closeInstanceMenu();
+    if (loading || loadBtn.disabled) return;
+    if (!isManualActive()) return;
+    manualPick = null;
+    const channel = normalizedChannelInput();
+    if (hasSearched && channel) {
+      updateAutoUi();
+      loadRange();
+      return;
+    }
+    const best = bestAvailableIdx();
+    if (best !== -1) {
+      selectInstance(best);
+      autoSwitchNote.textContent = `Auto-selected ${INSTANCES[best].label} as the best instance for this channel.`;
+      autoSwitchNote.style.display = 'block';
+    } else {
+      autoSwitchNote.style.display = 'none';
+      if (channel) {
+        if (isIdInput(channel)) checkIdInstances(channel);
+        else ensureChecked(channel);
+      }
+    }
+    updateAutoUi();
   }
 
   async function probeInstance(host) {
@@ -1534,6 +1681,20 @@
     loadMiss.add(idx);
     refreshInstanceLed(idx);
   }
+  function periodSearchKey() {
+    const rawChannel = channelInput.value.trim().replace(/^@/, '');
+    const channel = isIdInput(rawChannel) ? rawChannel : rawChannel.toLowerCase();
+    const username = usernameInput.value.trim().replace(/^@/, '');
+    return [channel, username, currentView, dayInput.value, monthSelect.value, yearInput.value].join('|');
+  }
+  function refreshPeriodState() {
+    const key = periodSearchKey();
+    if (key !== missKey) {
+      clearPeriodMisses();
+      missKey = key;
+    }
+    recomputeListMisses();
+  }
   function clearPeriodMisses() {
     const old = [...loadMiss, ...loadOk];
     loadMiss.clear();
@@ -1654,6 +1815,7 @@
 
         const keepManual = !!(manualPick && manualPick.channel === channel && manualPick.idx < instances.length);
         if (!keepManual) manualPick = null;
+        updateAutoUi();
 
         const availableIdx = instances
           .map((_, i) => i)
@@ -1749,6 +1911,7 @@
   channelInput.addEventListener('input', () => {
     clearTimeout(channelDebounceTimer);
     idCheckToken++;
+    updateAutoUi();
     const rawVal = channelInput.value.trim();
     if (!rawVal) {
       channelInput.classList.remove('error', 'checking');
@@ -2551,7 +2714,7 @@
     const manual = !!(manualPick && manualPick.channel === normalizedChannelInput() && manualPick.idx < INSTANCES.length);
     const manualIdx = manual ? manualPick.idx : -1;
 
-    const searchKey = [channel, username, currentView, dayInput.value, monthSelect.value, yearInput.value].join('|');
+    const searchKey = periodSearchKey();
     if (searchKey !== missKey) {
       clearPeriodMisses();
       missKey = searchKey;
@@ -2749,40 +2912,44 @@
       renderMain();
 
       let fatalNetworkError = null;
-      let completed = 0, okSoFar = 0;
+      const CONCURRENCY = 8;
 
-      try {
-        const CONCURRENCY = 8;
-        let nextIdx = 0;
-
-        function fetchItem(item) {
-          const signal = activeAbortController ? activeAbortController.signal : undefined;
-          if (userMode) {
-            if (currentView === 'day' && item.day !== null) {
-              return fetchDay(host, urlChannel, item.year, item.month, item.day, username, signal);
-            }
-            return fetchUserMonth(host, urlChannel, username, item.year, item.month, signal);
+      const fetchItem = (item, itemHost) => {
+        const signal = activeAbortController ? activeAbortController.signal : undefined;
+        if (userMode) {
+          if (currentView === 'day' && item.day !== null) {
+            return fetchDay(itemHost, urlChannel, item.year, item.month, item.day, username, signal);
           }
-          return fetchDay(host, urlChannel, item.year, item.month, item.day, null, signal);
+          return fetchUserMonth(itemHost, urlChannel, username, item.year, item.month, signal);
         }
+        return fetchDay(itemHost, urlChannel, item.year, item.month, item.day, null, signal);
+      };
 
-        function isTransientStatus(message) {
-          const m = /^HTTP (\d+)$/.exec(message || '');
-          if (!m) return false;
-          const code = Number(m[1]);
-          return code === 408 || code === 425 || code === 429 || code >= 500;
-        }
+      const isTransientStatus = message => {
+        const m = /^HTTP (\d+)$/.exec(message || '');
+        if (!m) return false;
+        const code = Number(m[1]);
+        return code === 408 || code === 425 || code === 429 || code >= 500;
+      };
+
+      const runPass = async (passHost, passLabel, queue, doneBase, okBase, isFill) => {
+        let nextIdx = 0;
+        let completed = 0;
+        let okSoFar = 0;
+        let healthy = false;
+        let stopped = false;
+        let fatal = null;
 
         async function worker() {
-          while (nextIdx < list.length && !cancelRequested) {
-            const idx = nextIdx++;
+          while (nextIdx < queue.length && !cancelRequested && !stopped) {
+            const idx = queue[nextIdx++];
             const item = list[idx];
             let result;
             let thrown = null;
             for (let attempt = 0; attempt < 3; attempt++) {
               thrown = null;
               try {
-                result = await fetchItem(item);
+                result = await fetchItem(item, passHost);
               } catch (err) {
                 if (err.name === 'AbortError' && cancelRequested) return;
                 thrown = err;
@@ -2794,27 +2961,37 @@
               await new Promise(resolve => setTimeout(resolve, 800 * (attempt + 1)));
               if (cancelRequested || myLoadToken !== loadToken) return;
             }
-            if (thrown && !fatalNetworkError) fatalNetworkError = thrown;
+            if (thrown) {
+              if (!fatal) fatal = thrown;
+              if (!isFill && !fatalNetworkError) fatalNetworkError = thrown;
+            }
             if (myLoadToken !== loadToken) return;
             if (cancelRequested) return;
             dayResults[idx] = result;
             if (result.status === 'ok') okSoFar++;
+            if (result.status !== 'error') healthy = true;
             try {
               updateDisplayForResult(idx, result);
             } catch (renderErr) {
               console.error('OmniLogs: display update failed for item', idx, renderErr);
             }
             completed++;
-            const pct = Math.round((completed / total) * 100);
-            statusText.textContent = `Loading ${urlChannel} from ${instance.label} (${completed} / ${total})`;
+            const done = doneBase + completed;
+            const pct = Math.round((done / total) * 100);
+            statusText.textContent = `Loading ${urlChannel} from ${passLabel} (${done} / ${total})`;
             progressPct.textContent = `${pct}%`;
             progressFill.style.width = `${pct}%`;
-            setFooterLoading(completed, total, okSoFar);
+            setFooterLoading(done, total, okBase + okSoFar);
+            if (isFill && !healthy && completed >= CONCURRENCY) stopped = true;
           }
         }
 
-        const workers = Array.from({ length: Math.min(CONCURRENCY, total) }, worker);
-        await Promise.all(workers);
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
+        return { fatal, ok: okSoFar };
+      };
+
+      try {
+        await runPass(host, instance.label, list.map((_, i) => i), 0, 0, false);
       } catch (err) {
         if (err.name === 'AbortError' && cancelRequested) {
         } else {
@@ -2827,8 +3004,53 @@
 
       dayResults = dayResults.map(r => r || { status: 'error', raw: '', lines: [], message: 'did not finish loading' });
 
-      const okDays = dayResults.filter(r => r.status === 'ok').length;
-      const failedDays = dayResults.filter(r => r.status === 'error').length;
+      let okDays = dayResults.filter(r => r.status === 'ok').length;
+      let failedDays = dayResults.filter(r => r.status === 'error').length;
+      const usedLabels = [instance.label];
+
+      if (!manual && okDays > 0 && failedDays > 0) {
+        const canServeItem = (fillIdx, item) => {
+          const ch = normalizedChannelInput();
+          let rec = availCache.get(availKey(searchInstances[fillIdx].host, ch, ''));
+          if (userMode) {
+            const userRec = availCache.get(availKey(searchInstances[fillIdx].host, ch, normalizedUserInput()));
+            if (userRec) rec = userRec;
+          }
+          if (!rec) return true;
+          if (rec.state !== 'ok') return false;
+          if (item.day && rec.hasDays) return rec.days.has(item.year * 10000 + item.month * 100 + item.day);
+          return rec.months.has(item.year * 100 + item.month);
+        };
+        const fallbackOrder = orderedInstances.slice(orderedInstances.indexOf(instanceIdx) + 1);
+        for (const fillIdx of fallbackOrder) {
+          if (myLoadToken !== loadToken) return;
+          if (cancelRequested) break;
+          const pending = [];
+          dayResults.forEach((r, i) => { if (r.status === 'error' && canServeItem(fillIdx, list[i])) pending.push(i); });
+          if (!pending.length) continue;
+          const fillInstance = searchInstances[fillIdx];
+          autoSwitchNote.textContent = `Some logs failed to load, trying ${fillInstance.label} for them...`;
+          autoSwitchNote.style.display = 'block';
+          const pass = await runPass(fillInstance.host, fillInstance.label, pending, total - pending.length, okDays, true);
+          if (myLoadToken !== loadToken) return;
+          if (cancelRequested) break;
+          if (pass.ok > 0) {
+            usedLabels.push(fillInstance.label);
+            loadMiss.delete(fillIdx);
+            listMiss.delete(fillIdx);
+            setInstanceState(fillIdx, 'available');
+            loadOk.add(fillIdx);
+            refreshInstanceLed(fillIdx);
+          } else if (pass.fatal) {
+            setInstanceState(fillIdx, 'blocked');
+          }
+          okDays = dayResults.filter(r => r.status === 'ok').length;
+          failedDays = dayResults.filter(r => r.status === 'error').length;
+          if (!failedDays) break;
+        }
+        if (cancelRequested) break;
+      }
+
       const totalLines = dayResults.reduce((sum, r) => r.status === 'ok' ? sum + r.lines.length : sum, 0);
 
       if (okDays > 0) {
@@ -2836,7 +3058,7 @@
         finalLabel = label;
         finalInProgressNote = inProgressNote || '';
         const who = userMode ? `${username} in ${urlChannel}` : urlChannel;
-        setFooterDone(`${who}, ${label} (${instance.label}): ${okDays}/${total} with logs, ${plural(totalLines, 'line')} in total.${failedDays ? ` ${failedDays} failed to load, press LOAD to retry.` : ''}${finalInProgressNote}`);
+        setFooterDone(`${who}, ${label} (${usedLabels.join(' + ')}): ${okDays}/${total} with logs, ${plural(totalLines, 'line')} in total.${failedDays ? ` ${failedDays} failed to load, press LOAD to retry.` : ''}${finalInProgressNote}`);
         window._logSplicerLabel = label;
         loadMiss.delete(instanceIdx);
         listMiss.delete(instanceIdx);
@@ -2844,7 +3066,7 @@
         loadOk.add(instanceIdx);
         refreshInstanceLed(instanceIdx);
         selectInstance(instanceIdx);
-        autoSwitchNote.textContent = manual ? `Showing ${instance.label} (selected by you)` : `Using ${instance.label} (found logs)`;
+        autoSwitchNote.textContent = manual ? `Showing ${instance.label} (selected by you)` : `Using ${usedLabels.join(' + ')} (found logs)`;
         autoSwitchNote.style.display = 'block';
         try {
           history.replaceState(null, '', buildShareUrl());
@@ -2862,7 +3084,7 @@
         return;
       } else {
         if (fatalNetworkError) setInstanceState(instanceIdx, 'blocked');
-        else markPeriodMiss(instanceIdx);
+        else if (!failedDays) markPeriodMiss(instanceIdx);
         if (!manual) {
           autoSwitchNote.textContent = `No logs found on ${instance.label}, trying next...`;
           autoSwitchNote.style.display = 'block';
@@ -2936,6 +3158,7 @@
     manualPick = null;
     hasSearched = false;
     searchedChannel = '';
+    updateAutoUi();
     autoSwitchNote.style.display = 'none';
     corsBanner.classList.remove('visible');
     channelInput.value = '';
@@ -2968,14 +3191,24 @@
   loadBtn.addEventListener('click', loadRange);
   usernameInput.addEventListener('input', () => {
     clearTimeout(userAvailTimer);
-    recomputeListMisses();
+    refreshPeriodState();
     userAvailTimer = setTimeout(verifyUserAvailability, 600);
   });
   [dayInput, monthSelect, yearInput].forEach(el => {
-    el.addEventListener('input', recomputeListMisses);
-    el.addEventListener('change', recomputeListMisses);
+    el.addEventListener('input', refreshPeriodState);
+    el.addEventListener('change', refreshPeriodState);
   });
-  viewSeg.addEventListener('click', () => setTimeout(recomputeListMisses, 0));
+  viewSeg.addEventListener('click', () => setTimeout(refreshPeriodState, 0));
+  document.querySelectorAll('.clear-btn').forEach(btn => {
+    const input = btn.parentElement.querySelector('input');
+    btn.addEventListener('mousedown', e => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (input.disabled) return;
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+  });
   channelInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadRange(); });
   usernameInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadRange(); });
 
