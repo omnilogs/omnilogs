@@ -676,8 +676,8 @@
     <div class="field">
       <label>View</label>
       <div class="seg-group" id="viewSeg">
-        <button class="seg-btn" data-view="day">Day</button>
-        <button class="seg-btn active" data-view="month">Month</button>
+        <button class="seg-btn active" data-view="day">Day</button>
+        <button class="seg-btn" data-view="month">Month</button>
         <button class="seg-btn" data-view="year">Year</button>
       </div>
     </div>
@@ -1229,7 +1229,7 @@
   }
   setDefaultDates();
 
-  let currentView = 'month';
+  let currentView = 'day';
   let reverseOrder = true;
   let currentChannel = '';
   let currentUsername = '';
@@ -1467,7 +1467,7 @@
     if (!btn || btn.disabled) return;
     setView(btn.dataset.view);
   });
-  setView('month');
+  setView('day');
 
   if (applySharedLinkIfPresent()) {
     setTimeout(() => {
@@ -3168,7 +3168,7 @@
     currentFilterQuery = '';
     confirmOverlay.classList.remove('visible');
     setDefaultDates();
-    setView('month');
+    setView('day');
     setReverse(true);
     channelInput.classList.remove('error', 'checking');
     channelError.style.display = 'none';
