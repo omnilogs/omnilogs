@@ -1495,13 +1495,13 @@
   }
   function instanceTitleFor(idx) {
     const state = instanceStatuses[idx];
-    if (state === 'blocked') return 'Could not connect to this instance, it may be offline or busy';
-    if (isPeriodMiss(idx)) return 'No logs for this search in the selected period';
-    if (state === 'checking') return 'Checking this instance';
+    if (state === 'blocked') return 'Could not reach this instance';
+    if (isPeriodMiss(idx)) return 'No logs for the selected period';
+    if (state === 'checking') return 'Checking...';
     if (state === 'available') {
       if (isPeriodVerified(idx)) return 'Has logs for the selected period';
-      if (channelConfirmed.has(idx)) return 'Has this channel, but cannot tell if it has logs for the selected period';
-      return 'May have this channel, but this instance cannot confirm it in advance';
+      if (channelConfirmed.has(idx)) return 'Has this channel, but cannot confirm logs for the selected period';
+      return 'May have this channel, but cannot confirm it in advance';
     }
     if (state === 'nologs') return 'This instance has no logs for this channel';
     return 'Availability not checked yet';
