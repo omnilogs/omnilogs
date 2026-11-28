@@ -754,6 +754,7 @@
   const channelListFailedAt = new Map();
   let missKey = '';
   let hasSearched = false;
+  let searchedChannel = '';
   let inflightCheck = null;
 
   function normalizedChannelInput() {
@@ -932,7 +933,10 @@
     const targets = INSTANCES.map((_, idx) => idx).filter(idx => instanceStatuses[idx] === 'available' && !listMiss.has(idx));
     await Promise.all(targets.map(async idx => {
       await fetchAvailability(INSTANCES[idx].host, channel, user);
-      if (normalizedChannelInput() === channel && normalizedUserInput() === user) recomputeListMisses();
+      if (normalizedChannelInput() === channel && normalizedUserInput() === user) {
+        recomputeListMisses();
+        reselectBestIfNeeded();
+      }
     }));
   }
 
@@ -986,14 +990,18 @@
   }
 
   function reselectBestIfNeeded() {
-    if (manualPick || loading || hasSearched || channelInput.classList.contains('checking')) return;
+    if (manualPick || loading || (hasSearched && searchedChannel === normalizedChannelInput()) || channelInput.classList.contains('checking')) return;
     const candidates = sortInstancesByRank(instanceStatuses
       .map((state, idx) => (state === 'available' && !isPeriodMiss(idx) ? idx : -1))
       .filter(idx => idx !== -1));
     if (!candidates.length) return;
     const current = selectedInstanceIdx;
     const currentOk = instanceStatuses[current] === 'available' && !isPeriodMiss(current);
-    if (!currentOk || compareRank(instanceRank(candidates[0]), instanceRank(current)) < 0) selectInstance(candidates[0]);
+    if (!currentOk || compareRank(instanceRank(candidates[0]), instanceRank(current)) < 0) {
+      selectInstance(candidates[0]);
+      autoSwitchNote.textContent = `Auto-selected ${INSTANCES[candidates[0]].label} as the best instance for this channel.`;
+      autoSwitchNote.style.display = 'block';
+    }
   }
 
   function onInstanceClicked(i) {
@@ -1395,6 +1403,27 @@
     const ranks = new Map(list.map(idx => [idx, instanceRank(idx)]));
     return list.slice().sort((a, b) => compareRank(ranks.get(a), ranks.get(b)) || a - b);
   }
+  const availRetriedAt = new Map();
+  function retryAvailability(idx, channelKey) {
+    const inst = INSTANCES[idx];
+    if (!inst) return;
+    const key = availKey(inst.host, channelKey, '');
+    if (availCache.has(key) || listUnsupported.has(inst.host) || (isIdInput(channelKey) && idListUnsupported.has(inst.host))) return;
+    if (Date.now() - (availRetriedAt.get(key) || 0) < 60000) return;
+    availRetriedAt.set(key, Date.now());
+    setTimeout(async () => {
+      if (INSTANCES[idx] !== inst || normalizedChannelInput() !== channelKey) return;
+      idFailedAt.delete(key);
+      availFailure.delete(key);
+      const rec = await fetchAvailability(inst.host, channelKey, '');
+      if (!rec || INSTANCES[idx] !== inst || normalizedChannelInput() !== channelKey) return;
+      const state = instanceStatuses[idx];
+      if (loadOk.has(idx) || (state !== 'available' && state !== 'blocked')) return;
+      setInstanceState(idx, rec.state === 'ok' ? 'available' : 'nologs');
+      recomputeListMisses();
+      reselectBestIfNeeded();
+    }, 2000);
+  }
   function applyIdAvailability(idx, rec, channelKey) {
     if (normalizedChannelInput() !== channelKey) return;
     const state = instanceStatuses[idx];
@@ -1405,6 +1434,7 @@
     setInstanceState(idx, next);
     recomputeListMisses();
     reselectBestIfNeeded();
+    if (!rec) retryAvailability(idx, channelKey);
   }
   async function rankInstancesForId(channelKey) {
     INSTANCES.forEach((_, idx) => {
@@ -1425,7 +1455,7 @@
         fetchAvailability(inst.host, channelKey, '').then(rec => {
           settled++;
           applyIdAvailability(idx, rec, channelKey);
-          if (rec && rec.state === 'ok' && !done && !timer) timer = setTimeout(finish, 600);
+          if (rec && rec.state === 'ok' && !done && !timer) timer = setTimeout(finish, 1000);
           if (settled === INSTANCES.length) finish();
         });
       });
@@ -1465,17 +1495,16 @@
   }
   function instanceTitleFor(idx) {
     const state = instanceStatuses[idx];
-    if (state === 'blocked') return 'Could not reach this instance';
-    if (isPeriodMiss(idx)) return 'No logs for the selected period';
-    if (state === 'checking') return 'Checking...';
+    if (state === 'blocked') return 'Could not connect to this instance, it may be offline or busy';
+    if (isPeriodMiss(idx)) return 'No logs for this search in the selected period';
+    if (state === 'checking') return 'Checking this instance';
     if (state === 'available') {
       if (isPeriodVerified(idx)) return 'Has logs for the selected period';
-      if (channelConfirmed.has(idx)) return 'Has this channel, but cannot confirm logs for the selected period';
-      return 'Unconfirmed: this instance cannot report what it has logged. Click to try it.';
+      if (channelConfirmed.has(idx)) return 'Has this channel, but cannot tell if it has logs for the selected period';
+      return 'May have this channel, but this instance cannot confirm it in advance';
     }
-    if (state === 'nologs') return 'This instance does not have this channel';
-    if (state === 'blocked') return 'Could not reach this instance';
-    return 'Not checked yet';
+    if (state === 'nologs') return 'This instance has no logs for this channel';
+    return 'Availability not checked yet';
   }
   function refreshInstanceLed(idx) {
     const status = instanceStatuses[idx];
@@ -1608,7 +1637,7 @@
     }
 
     const GRACE_MS = 1200;
-    const VERIFIED_GRACE_MS = 600;
+    const VERIFIED_GRACE_MS = 1000;
 
     return new Promise((resolve) => {
       let settledCount = 0;
@@ -1669,6 +1698,7 @@
             setInstanceState(i, r.status === 'available' ? 'available' : r.status === 'no-logs' ? 'nologs' : 'blocked');
             recomputeListMisses();
             reselectBestIfNeeded();
+            if (r.status !== 'no-logs') retryAvailability(i, channel);
             if (r.refine) {
               r.refine.then(ref => {
                 if (!ref || token !== channelCheckToken) return;
@@ -2543,6 +2573,10 @@
       }
     }
 
+    if (userMode && !manual && !isId) {
+      await Promise.race([verifyUserAvailability(), new Promise(resolve => setTimeout(resolve, 1500))]);
+    }
+
     let availableInstances;
     if (manual) {
       availableInstances = [manualIdx];
@@ -2588,6 +2622,7 @@
     setFooterLoading(0, 0, 0);
 
     hasSearched = true;
+    searchedChannel = normalizedChannelInput();
 
     let startIdx;
     if (!manual && !isId) {
@@ -2900,6 +2935,7 @@
     lastCheckResult = null;
     manualPick = null;
     hasSearched = false;
+    searchedChannel = '';
     autoSwitchNote.style.display = 'none';
     corsBanner.classList.remove('visible');
     channelInput.value = '';
