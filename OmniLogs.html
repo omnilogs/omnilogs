@@ -638,7 +638,7 @@
 <canvas id="aurora-bg" aria-hidden="true"></canvas>
 <div class="app">
   <header>
-    <div class="brand-wrap" id="brandWrap">
+    <div class="brand-wrap" id="brandWrap" title="Back to the start page">
       <div class="brand"><span class="accent">Omni</span>Logs</div>
       <div class="subtitle"><span class="bracket">[</span> Ultimate Twitch Logs Tool <span class="bracket">]</span></div>
     </div>
@@ -646,7 +646,7 @@
     <div class="field">
       <label>Instance</label>
       <div class="instance-picker" id="instancePicker">
-        <button type="button" class="instance-picker-btn" id="instanceBtn">
+        <button type="button" class="instance-picker-btn" id="instanceBtn" title="Pick an instance">
           <span class="led" id="instanceBtnLed"></span>
           <span id="instanceBtnLabel"></span>
           <span class="auto-badge" id="instanceAutoBadge" title="This instance is picked automatically">AUTO</span>
@@ -659,7 +659,7 @@
     <div class="field">
       <label for="channel">Channel</label>
       <div class="input-wrap">
-        <input id="channel" type="text" placeholder="channel or id:123" spellcheck="false" autocomplete="off">
+        <input id="channel" type="text" title="Enter a channel name or ID" placeholder="channel or id:123" spellcheck="false" autocomplete="off">
         <button type="button" class="clear-btn" title="Clear" aria-label="Clear channel" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
       <div class="channel-error" id="channelError"></div>
@@ -668,7 +668,7 @@
     <div class="field">
       <label for="username">User (optional)</label>
       <div class="input-wrap">
-        <input id="username" type="text" placeholder="username or id:123" spellcheck="false" autocomplete="off">
+        <input id="username" type="text" title="Only show this user's messages" placeholder="username or id:123" spellcheck="false" autocomplete="off">
         <button type="button" class="clear-btn" title="Clear" aria-label="Clear username" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
@@ -676,9 +676,9 @@
     <div class="field">
       <label>View</label>
       <div class="seg-group" id="viewSeg">
-        <button class="seg-btn active" data-view="day">Day</button>
-        <button class="seg-btn" data-view="month">Month</button>
-        <button class="seg-btn" data-view="year">Year</button>
+        <button class="seg-btn active" data-view="day" title="View a single day">Day</button>
+        <button class="seg-btn" data-view="month" title="View a whole month">Month</button>
+        <button class="seg-btn" data-view="year" title="View a whole year">Year</button>
       </div>
     </div>
 
@@ -702,14 +702,14 @@
 
     <div class="field">
       <label>Sort</label>
-      <button class="secondary toggle-btn" id="reverseBtn" type="button">
+      <button class="secondary toggle-btn" id="reverseBtn" type="button" title="Switch between newest and oldest first">
         <span class="arrow" id="reverseArrow">&uarr;</span><span id="reverseLabel">Newest to Oldest</span>
       </button>
     </div>
 
     <div class="field">
       <label>&nbsp;</label>
-      <button class="primary" id="loadBtn">LOAD</button>
+      <button class="primary" id="loadBtn" title="Load logs for the selected dates">LOAD</button>
     </div>
 
     <div class="spacer"></div>
@@ -717,7 +717,7 @@
     <div class="field">
       <label for="filter">Filter</label>
       <div class="input-wrap">
-        <input id="filter" type="text" placeholder="Filter logs..." spellcheck="false" autocomplete="off">
+        <input id="filter" type="text" title="Search within the loaded logs" placeholder="Filter logs..." spellcheck="false" autocomplete="off">
         <button type="button" class="clear-btn" title="Clear" aria-label="Clear filter" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
@@ -735,7 +735,7 @@
     <span id="statusText">Loading...</span>
     <span class="progress-pct" id="progressPct">0%</span>
     <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-    <button id="cancelBtn" style="display:none;">Cancel</button>
+    <button id="cancelBtn" style="display:none;" title="Cancel loading">Cancel</button>
   </div>
 
   <main id="main"></main>
