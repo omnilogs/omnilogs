@@ -2886,6 +2886,31 @@
         }
       }
 
+      const extraKeys = new Set();
+      if (useIndex && !manual) {
+        const spec = currentPeriodSpec();
+        const channelKey = normalizedChannelInput();
+        const have = new Set(list.map(d => d.year * 10000 + d.month * 100 + d.day));
+        const added = [];
+        for (const altIdx of orderedInstances.slice(orderedInstances.indexOf(instanceIdx) + 1)) {
+          if (!spec) continue;
+          const rec = availCache.get(availKey(searchInstances[altIdx].host, channelKey, ''));
+          if (!rec || rec.state !== 'ok' || !rec.hasDays) continue;
+          for (const k of rec.days) {
+            if (have.has(k)) continue;
+            have.add(k);
+            added.push({ year: Math.floor(k / 10000), month: Math.floor(k / 100) % 100, day: k % 100 });
+          }
+        }
+        if (added.length) {
+          const inPeriod = filterIndexByPeriod(added, spec.view, spec.y, spec.m, spec.d);
+          if (inPeriod.length) {
+            list = list.concat(inPeriod).sort((a, b) => a.year - b.year || a.month - b.month || a.day - b.day);
+            inPeriod.forEach(d => extraKeys.add(d.year * 10000 + d.month * 100 + d.day));
+          }
+        }
+      }
+
       if (instanceIdx !== selectedInstanceIdx) {
         selectInstance(instanceIdx);
         autoSwitchNote.textContent = `Trying ${instance.label}...`;
@@ -2899,6 +2924,15 @@
       currentUserMode = userMode;
       dateList = list;
       dayResults = new Array(list.length).fill(null);
+      const extraIdx = new Set();
+      if (extraKeys.size) {
+        list.forEach((d, i) => {
+          if (extraKeys.has(d.year * 10000 + d.month * 100 + d.day)) {
+            extraIdx.add(i);
+            dayResults[i] = { status: 'empty', raw: '', lines: [] };
+          }
+        });
+      }
       currentLabel = instance.label;
       corsHost.textContent = instance.host;
       corsBanner.classList.remove('visible');
@@ -2932,66 +2966,106 @@
         return code === 408 || code === 425 || code === 429 || code >= 500;
       };
 
-      const runPass = async (passHost, passLabel, queue, doneBase, okBase, isFill) => {
-        let nextIdx = 0;
+      const queueOrder = list.map((_, i) => i);
+      if (reverseOrder) queueOrder.reverse();
+      const fallbackOrder = manual ? [] : orderedInstances.slice(orderedInstances.indexOf(instanceIdx) + 1);
+      const BREAKER_ATTEMPTS = 16;
+
+      const runPass = async (passHost, passLabel, queue, doneBase, okBase, isFill, maxRounds, deferThrown) => {
+        const position = new Map(queue.map((idx, p) => [idx, p]));
+        const lastError = new Map();
+        const thrownBy = new Map();
+        const breakerAt = isFill ? CONCURRENCY : (manual ? Infinity : BREAKER_ATTEMPTS);
         let completed = 0;
         let okSoFar = 0;
+        let attempts = 0;
         let healthy = false;
         let stopped = false;
         let fatal = null;
 
-        async function worker() {
-          while (nextIdx < queue.length && !cancelRequested && !stopped) {
-            const idx = queue[nextIdx++];
-            const item = list[idx];
-            let result;
-            let thrown = null;
-            for (let attempt = 0; attempt < 3; attempt++) {
-              thrown = null;
+        const settle = (idx, result) => {
+          const err = thrownBy.get(idx);
+          if (err) {
+            if (!fatal) fatal = err;
+            if (!isFill && !fatalNetworkError) fatalNetworkError = err;
+          }
+          dayResults[idx] = result;
+          if (result.status === 'ok') okSoFar++;
+          try {
+            updateDisplayForResult(idx, result);
+          } catch (renderErr) {
+            console.error('OmniLogs: display update failed for item', idx, renderErr);
+          }
+          completed++;
+          const done = doneBase + completed;
+          const pct = Math.round((done / total) * 100);
+          statusText.textContent = `Loading ${urlChannel} from ${passLabel} (${done} / ${total})`;
+          progressPct.textContent = `${pct}%`;
+          progressFill.style.width = `${pct}%`;
+          setFooterLoading(done, total, okBase + okSoFar);
+        };
+
+        const runRound = async (items, lastRound) => {
+          const held = [];
+          let nextIdx = 0;
+
+          async function worker() {
+            while (nextIdx < items.length && !cancelRequested && !stopped) {
+              const idx = items[nextIdx++];
+              let result;
+              let thrown = null;
               try {
-                result = await fetchItem(item, passHost);
+                result = await fetchItem(list[idx], passHost);
               } catch (err) {
                 if (err.name === 'AbortError' && cancelRequested) return;
                 thrown = err;
                 result = { status: 'error', raw: '', lines: [], message: err.name === 'AbortError' ? 'timeout/network error' : 'network/CORS error' };
               }
-              if (result.status !== 'error') break;
-              const retryable = thrown ? okSoFar > 0 : isTransientStatus(result.message);
-              if (!retryable || attempt === 2) break;
-              await new Promise(resolve => setTimeout(resolve, 800 * (attempt + 1)));
-              if (cancelRequested || myLoadToken !== loadToken) return;
+              if (myLoadToken !== loadToken) return;
+              if (cancelRequested) return;
+              attempts++;
+              if (thrown) thrownBy.set(idx, thrown);
+              else thrownBy.delete(idx);
+              if (result.status === 'error') {
+                const retryable = thrown ? okSoFar > 0 && !deferThrown : isTransientStatus(result.message);
+                if (!lastRound && retryable) {
+                  lastError.set(idx, result);
+                  held.push(idx);
+                } else {
+                  settle(idx, result);
+                }
+              } else {
+                healthy = true;
+                settle(idx, result);
+              }
+              if (!healthy && attempts >= breakerAt) stopped = true;
             }
-            if (thrown) {
-              if (!fatal) fatal = thrown;
-              if (!isFill && !fatalNetworkError) fatalNetworkError = thrown;
-            }
-            if (myLoadToken !== loadToken) return;
-            if (cancelRequested) return;
-            dayResults[idx] = result;
-            if (result.status === 'ok') okSoFar++;
-            if (result.status !== 'error') healthy = true;
-            try {
-              updateDisplayForResult(idx, result);
-            } catch (renderErr) {
-              console.error('OmniLogs: display update failed for item', idx, renderErr);
-            }
-            completed++;
-            const done = doneBase + completed;
-            const pct = Math.round((done / total) * 100);
-            statusText.textContent = `Loading ${urlChannel} from ${passLabel} (${done} / ${total})`;
-            progressPct.textContent = `${pct}%`;
-            progressFill.style.width = `${pct}%`;
-            setFooterLoading(done, total, okBase + okSoFar);
-            if (isFill && !healthy && completed >= CONCURRENCY) stopped = true;
           }
-        }
 
-        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
+          await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+          return held;
+        };
+
+        let items = queue;
+        for (let round = 0; round < maxRounds && items.length; round++) {
+          if (round > 0) {
+            await new Promise(resolve => setTimeout(resolve, 800 * round));
+            if (cancelRequested || myLoadToken !== loadToken) break;
+          }
+          const held = await runRound(items, round === maxRounds - 1);
+          if (cancelRequested || myLoadToken !== loadToken) break;
+          if (stopped) {
+            held.forEach(idx => settle(idx, lastError.get(idx)));
+            break;
+          }
+          items = held.sort((a, b) => position.get(a) - position.get(b));
+        }
         return { fatal, ok: okSoFar };
       };
 
       try {
-        await runPass(host, instance.label, list.map((_, i) => i), 0, 0, false);
+        const mainQueue = extraIdx.size ? queueOrder.filter(i => !extraIdx.has(i)) : queueOrder;
+        await runPass(host, instance.label, mainQueue, 0, 0, false, fallbackOrder.length ? 2 : 3, fallbackOrder.length > 0);
       } catch (err) {
         if (err.name === 'AbortError' && cancelRequested) {
         } else {
@@ -3008,7 +3082,7 @@
       let failedDays = dayResults.filter(r => r.status === 'error').length;
       const usedLabels = [instance.label];
 
-      if (!manual && okDays > 0 && failedDays > 0) {
+      if (!manual && okDays > 0) {
         const canServeItem = (fillIdx, item) => {
           const ch = normalizedChannelInput();
           let rec = availCache.get(availKey(searchInstances[fillIdx].host, ch, ''));
@@ -3021,17 +3095,28 @@
           if (item.day && rec.hasDays) return rec.days.has(item.year * 10000 + item.month * 100 + item.day);
           return rec.months.has(item.year * 100 + item.month);
         };
-        const fallbackOrder = orderedInstances.slice(orderedInstances.indexOf(instanceIdx) + 1);
+        const claimedBy = (fillIdx, item) => {
+          const rec = availCache.get(availKey(searchInstances[fillIdx].host, normalizedChannelInput(), userMode ? normalizedUserInput() : ''));
+          if (!rec || rec.state !== 'ok') return false;
+          if (item.day) return rec.hasDays && rec.days.has(item.year * 10000 + item.month * 100 + item.day);
+          return rec.months.has(item.year * 100 + item.month);
+        };
+        const fillCandidates = fillIdx => queueOrder.filter(i => {
+          const r = dayResults[i];
+          if (r.status === 'error') return canServeItem(fillIdx, list[i]);
+          return r.status === 'empty' && claimedBy(fillIdx, list[i]);
+        });
         for (const fillIdx of fallbackOrder) {
           if (myLoadToken !== loadToken) return;
           if (cancelRequested) break;
-          const pending = [];
-          dayResults.forEach((r, i) => { if (r.status === 'error' && canServeItem(fillIdx, list[i])) pending.push(i); });
+          const pending = fillCandidates(fillIdx);
           if (!pending.length) continue;
           const fillInstance = searchInstances[fillIdx];
-          autoSwitchNote.textContent = `Some logs failed to load, trying ${fillInstance.label} for them...`;
+          autoSwitchNote.textContent = pending.some(i => dayResults[i].status === 'error')
+            ? `Some logs failed to load, trying ${fillInstance.label} for them...`
+            : `Loading more logs from ${fillInstance.label}...`;
           autoSwitchNote.style.display = 'block';
-          const pass = await runPass(fillInstance.host, fillInstance.label, pending, total - pending.length, okDays, true);
+          const pass = await runPass(fillInstance.host, fillInstance.label, pending, total - pending.length, okDays, true, 2, false);
           if (myLoadToken !== loadToken) return;
           if (cancelRequested) break;
           if (pass.ok > 0) {
@@ -3046,9 +3131,18 @@
           }
           okDays = dayResults.filter(r => r.status === 'ok').length;
           failedDays = dayResults.filter(r => r.status === 'error').length;
-          if (!failedDays) break;
         }
         if (cancelRequested) break;
+        if (fallbackOrder.length) {
+          const left = queueOrder.filter(i => dayResults[i].status === 'error');
+          if (left.length) {
+            await runPass(host, instance.label, left, total - left.length, okDays, false, 1, false);
+            if (myLoadToken !== loadToken) return;
+            if (cancelRequested) break;
+            okDays = dayResults.filter(r => r.status === 'ok').length;
+            failedDays = dayResults.filter(r => r.status === 'error').length;
+          }
+        }
       }
 
       const totalLines = dayResults.reduce((sum, r) => r.status === 'ok' ? sum + r.lines.length : sum, 0);
